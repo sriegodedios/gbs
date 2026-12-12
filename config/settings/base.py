@@ -10,13 +10,15 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
-import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 
+
+import os
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BASE_DIR / ".env")
 
 
@@ -24,7 +26,7 @@ load_dotenv(BASE_DIR / ".env")
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-^ptfbtr9zfu^*4eeolvd99p(%arg4mbfd09@deh5@o7xf_py=3'
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -84,22 +86,6 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-
-# Database
-# https://docs.djangoproject.com/en/6.0/ref/settings/#databases
-
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DB_NAME', 'gbs'),
-        'USER': os.getenv('DB_USER', 'postgres'),
-        'PASSWORD': os.environ['DB_PASSWORD'],
-        'HOST': os.getenv('DB_HOST', 'localhost'),
-        'PORT': os.getenv('DB_PORT', '5432'),
-    }
-}
-
-
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
 
@@ -136,19 +122,6 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
-# Uploaded media is kept separate from the media application source code.
-MEDIA_ROOT = BASE_DIR / 'uploads'
-MEDIA_URL = '/media/'
-MEDIA_UPLOAD_MAX_BYTES = 100 * 1024 * 1024
-# Browser-reported MIME types; platform-specific checks also run when attaching media.
-MEDIA_UPLOAD_CONTENT_TYPES = {
-    'image/jpeg': ('.jpg', '.jpeg'),
-    'image/png': ('.png',),
-    'image/webp': ('.webp',),
-    'video/mp4': ('.mp4',),
-    'video/quicktime': ('.mov',),
-}
-
 # Allow browser clients from any origin only during local development.
 CORS_ALLOW_ALL_ORIGINS = DEBUG
 CORS_ALLOW_CREDENTIALS = DEBUG
@@ -156,72 +129,3 @@ CORS_ALLOW_CREDENTIALS = DEBUG
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
 ]
-
-
-X_BEARER_TOKEN = os.getenv('X_BEARER_TOKEN', ''),
-
-
-REDIS_URL = "redis://127.0.0.1:6379"
-
-CACHES = {
-    "default": {
-        "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": f"{REDIS_URL}/0",
-        "TIMEOUT": 3600,
-        "KEY_PREFIX": "gbs",
-        "OPTIONS": {
-            "CLIENT_CLASS": "django_redis.client.DefaultClient",
-        },
-    }
-}
-
-SALT_KEY = os.environ["SALT_KEY"]
-
-GBS_CONNECTIONS_URL = os.environ["GBS_CONNECTIONS_URL"]
-
-X_CLIENT_ID = os.environ["X_CLIENT_ID"]
-X_CLIENT_SECRET = os.environ["X_CLIENT_SECRET"]
-X_REDIRECT_URI = os.environ["X_REDIRECT_URI"]
-
-X_SCOPES = [
-    "tweet.read",
-    "tweet.write",
-    "users.read",
-    "offline.access",
-]
-
-
-CELERY_BROKER_URL = os.getenv(
-    "CELERY_BROKER_URL",
-    "redis://localhost:6379/1",
-)
-
-CELERY_TASK_SERIALIZER = "json"
-CELERY_ACCEPT_CONTENT = ["json"]
-
-CELERY_TASK_IGNORE_RESULT = True
-
-CELERY_TIMEZONE = "UTC"
-
-CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
-
-
-CELERY_BEAT_SCHEDULE = {
-    "dispatch-outbox-events": {
-        "task": "outbox.dispatch_events",
-        "schedule": 5.0,
-        "options": {
-            "expires": 5,
-        },
-    },
-    "reconcile-outbox-events": {
-        "task": "outbox.reconcile_events",
-        "schedule": 30.0,
-        "options": {
-            "expires": 30.0,
-        },
-    },
-}
-
-# Outbox acknowledgment timeout in seconds
-OUTBOX_ACK_TIMEOUT_SECONDS = 300

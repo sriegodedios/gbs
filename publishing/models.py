@@ -22,7 +22,55 @@ class Publication(PrimaryModel):
         default=PublicationStatus.PENDING,
     )
 
+    claim_token = models.UUIDField(
+        null=True,
+        blank=True,
+        editable=False,
+    )
+
+    claimed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
     class Meta:
         indexes = [
             models.Index(fields=["status"]),
         ]
+
+class PublicationAttemptStatus(models.TextChoices):
+    CLAIMED = "CLAIMED", "Claimed"
+    SUCCEEDED = "SUCCEEDED", "Succeeded"
+    FAILED = "FAILED", "Failed"
+    UNKNOWN = "UNKNOWN", "Unknown"
+
+
+class PublicationAttempt(PrimaryModel):
+    publication = models.ForeignKey(
+        Publication,
+        on_delete=models.PROTECT,
+        related_name="attempts",
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=PublicationAttemptStatus.choices,
+        default=PublicationAttemptStatus.CLAIMED,
+    )
+
+    external_post_id = models.CharField(
+        max_length=255,
+        null=True,
+        blank=True,
+    )
+
+    error_code = models.CharField(
+        max_length=100,
+        null=True,
+        blank=True,
+    )
+
+    result_recorded_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )

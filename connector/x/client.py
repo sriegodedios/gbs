@@ -71,3 +71,34 @@ class XClient:
         response.raise_for_status()
 
         return response.json()["data"]
+
+    def create_post(
+        self,
+        *,
+        access_token: str,
+        text: str,
+    ) -> dict:
+        response = requests.post(
+            "https://api.x.com/2/tweets",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+            },
+            json={
+                "text": text,
+            },
+            timeout=15,
+            allow_redirects=False,
+        )
+
+        response.raise_for_status()
+
+        if response.status_code != 201:
+            raise XUnexpectedResponseError(
+                f"Unexpected HTTP status: {response.status_code}"
+            )
+
+        return response.json()
+
+    
+class XUnexpectedResponseError(Exception):
+    pass
