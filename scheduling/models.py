@@ -1,6 +1,7 @@
 import uuid
 
 from django.db import models
+from core.models import PrimaryModel
 
 
 class ScheduleStatus(models.TextChoices):
@@ -9,13 +10,7 @@ class ScheduleStatus(models.TextChoices):
     CANCELLED = "CANCELLED", "Cancelled"
 
 
-class Schedule(models.Model):
-
-    id = models.UUIDField(
-        primary_key=True,
-        default=uuid.uuid4,
-        editable=False,
-    )
+class Schedule(PrimaryModel):
 
     post_id = models.UUIDField(unique=True)
 
@@ -26,9 +21,6 @@ class Schedule(models.Model):
         choices=ScheduleStatus.choices,
         default=ScheduleStatus.PENDING,
     )
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         indexes = [

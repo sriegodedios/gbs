@@ -48,8 +48,9 @@ INSTALLED_APPS = [
     'core.outbox.apps.OutboxConfig',
     'connector',
     'media',
-    'scheduling',
     'posts',
+    'scheduling',
+    'publishing',
     "corsheaders",
 ]
 
@@ -213,4 +214,14 @@ CELERY_BEAT_SCHEDULE = {
             "expires": 5,
         },
     },
+    "reconcile-outbox-events": {
+        "task": "outbox.reconcile_events",
+        "schedule": 30.0,
+        "options": {
+            "expires": 30.0,
+        },
+    },
 }
+
+# Outbox acknowledgment timeout in seconds
+OUTBOX_ACK_TIMEOUT_SECONDS = 300

@@ -21,9 +21,30 @@ class OutboxEvent(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    acknowledged_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    requires_acknowledgment = models.BooleanField(
+    )
+
     class Meta:
         indexes = [
             models.Index(
-                fields=["dispatched_at", "created_at"]
+                fields=["created_at"],
+                condition=models.Q(
+                    dispatched_at__isnull=True,
+                ),
+                name="outbox_pending_idx",
+            ),
+            models.Index(
+                fields=["dispatched_at"],
+                condition=models.Q(
+                    dispatched_at__isnull=False,
+                    acknowledged_at__isnull=True,
+                    requires_acknowledgment=True,
+                ),
+                name="outbox_unacknowledged_idx",
             ),
         ]
