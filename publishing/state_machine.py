@@ -4,8 +4,10 @@ from publishing.models import PublicationStatus
 ALLOWED_TRANSITIONS = {
     PublicationStatus.PENDING: frozenset({
         PublicationStatus.PROCESSING,
+        PublicationStatus.FAILED,
     }),
     PublicationStatus.PROCESSING: frozenset({
+        PublicationStatus.PENDING,
         PublicationStatus.PUBLISHED,
         PublicationStatus.FAILED,
         PublicationStatus.UNKNOWN,
@@ -17,6 +19,7 @@ ALLOWED_TRANSITIONS = {
     PublicationStatus.PUBLISHED: frozenset(),
     PublicationStatus.FAILED: frozenset(),
 }
+
 
 
 class InvalidPublicationTransitionError(Exception):

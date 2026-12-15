@@ -5,6 +5,15 @@ from django.utils import timezone
 
 from connector.models import Connections, Credentials
 
+from uuid import UUID
+
+
+class DestinationUnavailableError(Exception):
+    pass
+
+
+class AmbiguousDestinationError(Exception):
+    pass
 
 
 class ConnectionService:
@@ -46,3 +55,33 @@ class ConnectionService:
         )
 
         return connection
+
+
+    def resolve_active_connection_id(
+        self,
+        *,
+        platform: str,
+    ) -> UUID:
+
+        normalized_platform = platform.strip().lower()
+
+        try:
+            return Connections.objects.values_list(
+                "id",
+                flat=True,
+            ).get(
+                platform__iexact=normalized_platform,
+                active=True,
+            )
+
+        except Connections.DoesNotExist as exc:
+            raise DestinationUnavailableError(
+                f"No active connection for {platform}."
+            ) from exc
+
+        except Connections.MultipleObjectsReturned as exc:
+            raise AmbiguousDestinationError(
+                f"Multiple active connections for {platform}."
+            ) from exc
+
+

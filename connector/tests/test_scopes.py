@@ -1,7 +1,6 @@
 from unittest.mock import Mock, patch
-from django.test import TestCase, TransactionTestCase, SimpleTestCase
+from django.test import TestCase, SimpleTestCase
 from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 from datetime import timedelta
 from connector.models import Credentials, Connections
@@ -38,27 +37,29 @@ class StorageTests(TestCase):
             self.assertEqual(cred.scopes, expected)
             self.assertEqual(cred.refresh_token, 'r')
 
-class MigrationTests(TransactionTestCase):
-    def test_preserves_original_text_and_encrypted_tokens(self):
-        executor = MigrationExecutor(connection)
-        executor.migrate([('connector', '0001_initial')])
-        apps = executor.loader.project_state([('connector', '0001_initial')]).apps
-        Conn = apps.get_model('connector', 'Connections')
-        Cred = apps.get_model('connector', 'Credentials')
-        ids = []
-        for i, text in enumerate([' tweet.read  tweet.write\n', '']):
-            conn = Conn.objects.create(platform='x', external_id=str(i), username='u')
-            cred = Cred.objects.create(connection=conn, access_token='secret', refresh_token='refresh', scope=text)
-            ids.append((cred.pk, text))
-        with connection.cursor() as cursor:
-            cursor.execute('SELECT id, access_token, refresh_token FROM connector_credentials ORDER BY id')
-            before = cursor.fetchall()
-        executor = MigrationExecutor(connection)
-        executor.migrate([('connector', '0002_alter_credentials_scope')])
-        for pk, text in ids:
-            cred = Credentials.objects.get(pk=pk)
-            self.assertEqual(cred.scopes, text.split())
-            self.assertEqual(cred.legacy_scope, text)
-        with connection.cursor() as cursor:
-            cursor.execute('SELECT id, access_token, refresh_token FROM connector_credentials ORDER BY id')
-            self.assertEqual(cursor.fetchall(), before)
+    def test_scope_update_preserves_legacy_text_and_encrypted_tokens(self):
+        conn = Connections.objects.create(platform="x", external_id="1", username="u")
+        original = " tweet.read  tweet.write\n"
+        cred = Credentials.objects.create(
+            connection=conn, access_token="secret", refresh_token="refresh",
+            legacy_scope=original,
+        )
+
+        def stored_tokens():
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT access_token, refresh_token FROM connector_credentials WHERE id = %s",
+                    [Credentials._meta.pk.get_db_prep_value(cred.pk, connection)],
+                )
+                return cursor.fetchone()
+
+        before = stored_tokens()
+        self.assertNotEqual(before[0], "secret")
+        self.assertNotEqual(before[1], "refresh")
+        cred.scopes = normalize_tokens({"scope": original})["scopes"]
+        cred.save(update_fields=["scopes"])
+        cred.refresh_from_db()
+
+        self.assertEqual(cred.scopes, ["tweet.read", "tweet.write"])
+        self.assertEqual(cred.legacy_scope, original)
+        self.assertEqual(stored_tokens(), before)

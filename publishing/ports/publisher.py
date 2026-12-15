@@ -2,6 +2,10 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
+from collections.abc import Callable
+
+SendAuthorizer = Callable[[], None]
+
 
 @dataclass(frozen=True, kw_only=True)
 class PublishRequest:
@@ -15,9 +19,10 @@ class PublishResult:
 
 
 class Publisher(Protocol):
-
     def publish(
         self,
         request: PublishRequest,
+        *,
+        authorize_send: SendAuthorizer,
     ) -> PublishResult:
         ...

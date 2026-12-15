@@ -20,4 +20,9 @@ class Posts(PrimaryModel):
         choices=PostStatus,
         default=PostStatus.DRAFT
     )
+    
+    connection_id = models.UUIDField(
+        null=True,
+        blank=True,
+    )
 

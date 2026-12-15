@@ -8,6 +8,8 @@ from publishing.models import (
     PublicationAttemptStatus,
 )
 
+from publishing.ports.errors import PublicationFailureType
+
 
 class AttemptResultConflictError(Exception):
     pass
@@ -15,11 +17,14 @@ class AttemptResultConflictError(Exception):
 
 @transaction.atomic(durable=True)
 def record_attempt_result(
+    *,
     publication_id: UUID,
     attempt_id: UUID,
     status: PublicationAttemptStatus,
     external_post_id: str | None = None,
     error_code: str | None = None,
+    failure_type: PublicationFailureType | None = None,
+    retry_after_seconds: int | None = None,
 ) -> bool:
 
     if status not in {
@@ -35,6 +40,37 @@ def record_attempt_result(
     elif external_post_id is not None:
         raise ValueError("Unexpected external post ID")
 
+
+    ## Validate failure type and retry delay based on status
+    if failure_type is not None:
+        if status == PublicationAttemptStatus.SUCCEEDED:
+            raise ValueError(
+                "Successful attempts cannot contain a failure type."
+            )
+
+        if status == PublicationAttemptStatus.UNKNOWN:
+            if failure_type != PublicationFailureType.AMBIGUOUS:
+                raise ValueError(
+                    "Unknown outcomes require ambiguous failure classification."
+                )
+
+        if status == PublicationAttemptStatus.FAILED:
+            if failure_type == PublicationFailureType.AMBIGUOUS:
+                raise ValueError(
+                    "Ambiguous failures must have an unknown outcome."
+                )
+
+    if retry_after_seconds is not None:
+        if retry_after_seconds < 0:
+            raise ValueError("Retry delay cannot be negative.")
+
+        if failure_type != PublicationFailureType.TRANSIENT:
+            raise ValueError(
+                "Retry delays require a transient failure."
+            )
+
+
+    ### Attempt result recording logic
     now = timezone.now()
 
     updated = PublicationAttempt.objects.filter(
@@ -48,6 +84,8 @@ def record_attempt_result(
         error_code=error_code,
         result_recorded_at=now,
         updated_at=now,
+        failure_type=failure_type,
+        retry_after_seconds=retry_after_seconds,
     )
 
     if updated == 1:
@@ -68,7 +106,9 @@ def record_attempt_result(
         existing.status == status and 
         existing.external_post_id == external_post_id and 
         existing.error_code == error_code and 
-        existing.result_recorded_at != None
+        existing.result_recorded_at != None and 
+        existing.failure_type == failure_type and 
+        existing.retry_after_seconds == retry_after_seconds
     ):
 
         return False

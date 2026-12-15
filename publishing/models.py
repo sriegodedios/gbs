@@ -1,4 +1,5 @@
 from django.db import models
+from publishing.ports.errors import PublicationFailureType
 
 from core.models import PrimaryModel
 
@@ -29,6 +30,11 @@ class Publication(PrimaryModel):
     )
 
     claimed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    next_attempt_at = models.DateTimeField(
         null=True,
         blank=True,
     )
@@ -74,3 +80,31 @@ class PublicationAttempt(PrimaryModel):
         null=True,
         blank=True,
     )
+
+    failure_type = models.CharField(
+        max_length=20,
+        choices=[
+            (failure.value, failure.value)
+            for failure in PublicationFailureType
+        ],
+        null=True,
+        blank=True,
+    )
+
+    retry_after_seconds = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+    )
+
+    send_authorized_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        editable=False,
+    )
+
+    send_tracking_enabled = models.BooleanField(
+        default=False,
+        editable=False,
+    )
+
+

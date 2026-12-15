@@ -7,6 +7,7 @@ class PublicationFailureType(StrEnum):
     AMBIGUOUS = "AMBIGUOUS"
 
 
+
 class PublisherError(Exception):
 
     def __init__(
@@ -22,3 +23,6 @@ class PublisherError(Exception):
         self.failure_type = failure_type
         self.error_code = error_code
         self.retry_after_seconds = retry_after_seconds
+
+class UnsupportedPublishingPlatformError(Exception):
+    pass
