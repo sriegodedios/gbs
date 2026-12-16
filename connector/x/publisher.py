@@ -1,11 +1,13 @@
 from requests.exceptions import HTTPError, RequestException
 
 from connector.models import Connections
+
 from connector.services.credentials import (
     CredentialService,
     ConnectionInactive,
     ReauthorizationRequired,
 )
+
 from connector.x.client import (
     XClient,
     XUnexpectedResponseError,
@@ -14,13 +16,13 @@ from connector.x.client import (
 from publishing.ports.publisher import (
     PublishRequest,
     PublishResult,
+    SendAuthorizer,
 )
+
 from publishing.ports.errors import (
     PublisherError,
     PublicationFailureType,
 )
-
-from publishing.ports.publisher import SendAuthorizer
 
 
 class XPublisher:
@@ -40,7 +42,6 @@ class XPublisher:
         authorize_send: SendAuthorizer,
     ) -> PublishResult:
 
-        authorize_send()
         # Boundary 1: Credential retrieval
         try:
             access_token = (
@@ -86,7 +87,11 @@ class XPublisher:
                 message="Credential request failed.",
             ) from exc
 
-        # Boundary 2: External publication
+        # Boundary 2: Durable send authorization.
+        # Credentials must be available before authorization.
+        authorize_send()
+
+        # Boundary 3: External publication
         try:
             response = self.client.create_post(
                 access_token=access_token,
@@ -106,7 +111,7 @@ class XPublisher:
                 message="External publication outcome is unknown.",
             ) from exc
 
-        # Validate external evidence
+        # Validate external evidence.
         data = (
             response.get("data")
             if isinstance(response, dict)
@@ -151,17 +156,12 @@ class XPublisher:
         if status == 429:
             try:
                 body = response.json()
+
                 if isinstance(body, dict):
                     problem_type = str(body.get("type", ""))
+
             except ValueError:
                 pass
-
-
-        # TODO: Implement failure classification.
-        # Return a PublisherError using the reference table.
-        #
-        # Use status and problem_type to determine
-        # failure_type and error_code.
 
         match status:
             case 400:
@@ -170,33 +170,35 @@ class XPublisher:
                     error_code="INVALID_REQUEST",
                     message="The platform rejected the publication request.",
                 )
+
             case 401:
                 return PublisherError(
                     failure_type=PublicationFailureType.PERMANENT,
                     error_code="UNAUTHORIZED",
-                    message="The account credentials are invalid."
+                    message="The account credentials are invalid.",
                 )
-            case 403: 
+
+            case 403:
                 return PublisherError(
                     failure_type=PublicationFailureType.PERMANENT,
                     error_code="FORBIDDEN",
-                    message="You are not allowed to make this type of request."
+                    message="You are not allowed to make this type of request.",
                 )
-            case 429:
-                failure_type = PublicationFailureType.PERMANENT
-                error_429_message = "Usage limit or unclassified rate limit."
-                error_429_code = "USAGE_LIMIT"
 
+            case 429:
                 if problem_type.endswith("/rate-limit-exceeded"):
-                    failure_type = PublicationFailureType.TRANSIENT
-                    error_429_message = "Rate limit. Please try again later."
-                    error_429_code = "RATE_LIMITED"
+                    return PublisherError(
+                        failure_type=PublicationFailureType.TRANSIENT,
+                        error_code="RATE_LIMITED",
+                        message="Rate limit exceeded.",
+                    )
 
                 return PublisherError(
-                    failure_type=failure_type,
-                    error_code=error_429_code,
-                    message=error_429_message,
+                    failure_type=PublicationFailureType.PERMANENT,
+                    error_code="USAGE_LIMIT",
+                    message="Usage limit or unclassified rate limit.",
                 )
+
             case int() if 500 <= status <= 599:
                 return PublisherError(
                     failure_type=PublicationFailureType.AMBIGUOUS,
@@ -209,5 +211,3 @@ class XPublisher:
             error_code="UNEXPECTED_RESPONSE",
             message="The platform returned an unexpected response.",
         )
-
-        

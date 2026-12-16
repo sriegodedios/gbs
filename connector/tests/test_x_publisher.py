@@ -7,7 +7,7 @@ from requests.exceptions import HTTPError, Timeout
 from connector.x.publisher import XPublisher
 from publishing.ports.errors import PublicationFailureType as Failure, PublisherError
 from publishing.ports.publisher import PublishRequest
-
+from unittest.mock import Mock
 
 class XPublisherTests(SimpleTestCase):
     def setUp(self):
@@ -18,7 +18,10 @@ class XPublisherTests(SimpleTestCase):
 
     def assert_failure(self, failure, code):
         with self.assertRaises(PublisherError) as caught:
-            self.publisher.publish(self.request)
+            self.publisher.publish(
+                self.request,
+                authorize_send=Mock(),
+            )
         self.assertEqual(caught.exception.failure_type, failure)
         self.assertEqual(caught.exception.error_code, code)
 
@@ -53,4 +56,9 @@ class XPublisherTests(SimpleTestCase):
                 self.assert_failure(Failure.AMBIGUOUS, "INVALID_SUCCESS_RESPONSE")
 
         self.client.create_post.return_value = {"data": {"id": "123"}}
-        self.assertEqual(self.publisher.publish(self.request).external_post_id, "123")
+        self.assertEqual(
+            self.publisher.publish(
+                self.request,
+                authorize_send=Mock(),
+            ).external_post_id, "123"
+        )

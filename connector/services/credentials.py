@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils import timezone
 
@@ -53,7 +54,15 @@ class CredentialService:
         if not credential.refresh_token:
             raise ReauthorizationRequired()
 
-        provider = self.providers[connection.platform]
+        normalized_platform = connection.platform.strip().lower()
+
+        provider = self.providers.get(normalized_platform)
+
+        if provider is None:
+            raise ImproperlyConfigured(
+                "No authorization provider registered "
+                "for the connection platform."
+            )
 
         tokens = provider.refresh_token(
             refresh_token=credential.refresh_token,

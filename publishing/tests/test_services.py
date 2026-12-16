@@ -9,7 +9,7 @@ from publishing.ports.errors import PublicationFailureType, PublisherError
 from publishing.ports.publisher import PublishRequest, PublishResult
 from publishing.services.batch import process_publication_batch
 from publishing.services.execution import execute_publication
-
+from unittest.mock import ANY
 
 class BatchTests(SimpleTestCase):
     def setUp(self):
@@ -75,8 +75,17 @@ class ExecutionTests(SimpleTestCase):
         self.reader.assert_called_once_with(self.content.post_id)
         self.resolver.assert_called_once_with("X")
         self.publish.assert_called_once_with(
-            PublishRequest(connection_id=self.content.connection_id, text="hello")
+            PublishRequest(
+                connection_id=self.content.connection_id,
+                text="hello",
+            ),
+            authorize_send=ANY,
         )
+
+        self.assertTrue(
+            callable(self.publish.call_args.kwargs["authorize_send"])
+        )
+
         self.record.assert_called_once_with(
             publication_id=self.publication.pk, attempt_id=self.claim.return_value,
             status=PublicationAttemptStatus.SUCCEEDED, external_post_id="123", error_code=None,

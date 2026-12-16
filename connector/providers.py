@@ -11,8 +11,7 @@ from publishing.ports.errors import (
 
 def get_authorization_providers() -> dict:
     return {
-        
-        
+        "x": XAuthorizationProvider(),
     }
 
 
