@@ -16,12 +16,17 @@ DATABASES = {
     }
 }
 
-REDIS_URL = "redis://127.0.0.1:6379"
+REDIS_URL = os.getenv(
+    "REDIS_URL",
+    "redis://127.0.0.1:6379",
+)
+
+REDIS_CACHE_DB = os.getenv("REDIS_CACHE_DB", "0")
 
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": f"{REDIS_URL}/0",
+        "LOCATION": f"{REDIS_URL}/{REDIS_CACHE_DB}",
         "TIMEOUT": 3600,
         "KEY_PREFIX": "gbs",
         "OPTIONS": {

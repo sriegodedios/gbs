@@ -105,7 +105,9 @@ def authorize_publication_send(
                 message="Absolute retry deadline exceeded.",
             )
 
-        authorized_at = timezone.now()
+    # Persist durable send authorization.
+    # This applies to both initial attempts and retries.
+    authorized_at = timezone.now()
 
     updated = PublicationAttempt.objects.filter(
         id=claim_token,
@@ -125,6 +127,5 @@ def authorize_publication_send(
             error_code="SEND_AUTHORIZATION_UNAVAILABLE",
             message="Unable to establish a new send authorization.",
         )
-
 
     # Returning normally authorizes the request.
