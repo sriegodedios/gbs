@@ -292,3 +292,6 @@ appendonlydir/
 # IDE settings
 .idea/
 
+
+# Celery Beat runtime files
+celerybeat-schedule*
