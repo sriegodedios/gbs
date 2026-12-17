@@ -6,21 +6,33 @@ from posts.models.posts.posts import Posts, PostType
 
 from .x_post_serializer import XPostReadSerializer, XPostWriteSerializer
 from .instagram_post_serializer import InstagramPostReadSerializer, InstagramPostWriteSerializer
+from api.services.post_delivery import get_post_delivery_states
 
-class PostListReadSerializer(serializers.ModelSerializer):
-    """
-    Serializer for listing posts.
-    """
+class PostDeliveryReadSerializer(serializers.ModelSerializer):
+
+    delivery = serializers.SerializerMethodField()
+
+    def get_delivery(self, obj):
+        states = self.context.get("delivery_states")
+
+        if states is None:
+            states = get_post_delivery_states([obj])
+
+        return states[obj.id]
+    
+class PostListReadSerializer(PostDeliveryReadSerializer):
+
     class Meta:
         model = Posts
+
         fields = [
             "id",
             "type",
             "status",
+            "delivery",
             "created_at",
-            "updated_at"
+            "updated_at",
         ]
-        
 
 class PostWriteSerializer(serializers.Serializer):
     """Create a draft and its optional platform content in one transaction."""
@@ -58,36 +70,43 @@ class PostWriteSerializer(serializers.Serializer):
                 raise serializers.ValidationError({"content": detail}) from error
         return post
 
-class PostReadSerializer(serializers.ModelSerializer):
-    """
-    Serializer for listing posts.
-    """
+class PostReadSerializer(PostDeliveryReadSerializer):
+
     content = serializers.SerializerMethodField()
+    preview = serializers.SerializerMethodField()
+
+    def get_preview(self, obj):
+        if obj.type == PostType.X and hasattr(obj, "x_post"):
+            return obj.x_post.body[:160]
+        return None
 
     def get_content(self, obj):
-       
+
         if obj.type == PostType.X and hasattr(obj, "x_post"):
             return XPostReadSerializer(obj.x_post).data
-        if obj.type == PostType.INSTAGRAM and hasattr(obj, "instagram_post"):
-            return InstagramPostReadSerializer(obj.instagram_post).data
+
+        if (
+            obj.type == PostType.INSTAGRAM
+            and hasattr(obj, "instagram_post")
+        ):
+            return InstagramPostReadSerializer(
+                obj.instagram_post
+            ).data
+
         return None
-        
+
     class Meta:
         model = Posts
+
         fields = [
             "id",
             "type",
             "status",
+            "delivery",
             "content",
+            "preview",
             "created_at",
-            "updated_at"
+            "updated_at",
         ]
 
-        read_only_fields = [
-            "id",
-            "type",
-            "status",
-            "content",
-            "created_at",
-            "updated_at"
-        ]
+        read_only_fields = fields

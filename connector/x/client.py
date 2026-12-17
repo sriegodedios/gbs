@@ -5,7 +5,14 @@ from django.core.cache import cache
 class XConnector:
     BASE_URL = "https://api.x.com/2"
 
-    def __init__(self, access_token):
+    def __init__(
+        self,
+        access_token,
+        *,
+        cache_namespace="app",
+    ):
+        self.cache_namespace = cache_namespace
+
         self.headers = {
             "Authorization": f"Bearer {access_token}"
         }
@@ -28,7 +35,7 @@ class XConnector:
     def get_user(self, username):
         username = username.strip().lstrip("@").lower()
 
-        key = f"x:user:{username}"
+        key = f"x:{self.cache_namespace}:user:{username}"
 
         user = cache.get(key)
 

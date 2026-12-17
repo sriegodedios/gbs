@@ -9,18 +9,20 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser
 from rest_framework.authentication import SessionAuthentication
-
+from rest_framework.permissions import AllowAny, IsAdminUser
 from connector.services.oauth_state import InvalidOAuthState
 from connector.x.services import (
     get_x_authorization_service,
     connect_x_account,
 )
 
+from connector.x import X_LOOKUP_PERMISSIONS
+
 
 class XAuthorizeView(APIView):
 
     #authentication_classes = [SessionAuthentication]
-    #permission_classes = [IsAdminUser]
+    permission_classes = X_LOOKUP_PERMISSIONS
 
     def post(self, request):
 
@@ -47,6 +49,7 @@ class XCallbackView(APIView):
 
     #authentication_classes = [SessionAuthentication]
     #permission_classes = [IsAdminUser]
+    permission_classes = X_LOOKUP_PERMISSIONS
 
     def get(self, request):
 

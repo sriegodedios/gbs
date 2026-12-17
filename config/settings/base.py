@@ -123,9 +123,18 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 # Allow browser clients from any origin only during local development.
-CORS_ALLOW_ALL_ORIGINS = DEBUG
-CORS_ALLOW_CREDENTIALS = DEBUG
+# Cross-origin access
+CORS_ALLOW_ALL_ORIGINS = False
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
-]
+    "http://127.0.0.1:3000",
+] if DEBUG else []
+
+CORS_ALLOW_CREDENTIALS = True
+
+# CSRF trusted origins
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+] if DEBUG else []
