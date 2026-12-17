@@ -8,6 +8,7 @@ class PublicationContent:
     connection_id: UUID
     platform: str
     text: str
+    media_ids: tuple[UUID, ...] = ()
 
 
 class PublicationContentUnavailableError(Exception):

@@ -44,6 +44,18 @@ from publishing.services.reconciliation import (
     reconcile_unknown_publication,
 )
 
+from core.contracts.queries.media import (
+    MediaContentUnavailableError,
+    MediaTooLargeError,
+    MediaIntegrityError,
+    MediaStorageUnavailableError,
+)
+
+from publishing.ports.dependencies import (
+    PublicationContentReader,
+    PublisherResolver,
+    MediaReader,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +79,9 @@ def execute_publication(
     *,
     content_reader: PublicationContentReader,
     publisher_resolver: PublisherResolver,
+    media_reader: MediaReader,
+    max_media_bytes: int,
+    max_media_items: int,
 ) -> bool:
 
     claim_token = claim_publication(
@@ -90,9 +105,23 @@ def execute_publication(
             publication_content.platform,
         )
 
+        if len(publication_content.media_ids) > max_media_items:
+            raise PublicationContentUnavailableError(
+                "Publication exceeds the media attachment limit."
+            )
+
+        media_payloads = tuple(
+            media_reader(
+                media_id,
+                max_bytes=max_media_bytes,
+            )
+            for media_id in publication_content.media_ids
+        )
+
         request = PublishRequest(
             connection_id=publication_content.connection_id,
             text=publication_content.text,
+            media=media_payloads,
         )
 
     except PublicationContentUnavailableError:

@@ -39,6 +39,11 @@ class XMediaAttachment(PrimaryModel):
     )
     media = models.ForeignKey(Media, on_delete=models.CASCADE)
 
+    position = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+    )
+
 
     def clean(self):
         super().clean()
@@ -88,6 +93,16 @@ class XMediaAttachment(PrimaryModel):
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
+
+    class Meta:
+        ordering = ["position", "created_at", "id"]
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["container", "position"],
+                name="unique_x_media_position",
+            ),
+        ]
 
 
 # 

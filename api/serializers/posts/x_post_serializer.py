@@ -106,8 +106,12 @@ class XPostWriteSerializer(serializers.ModelSerializer):
             post = XPosts.objects.create(**validated_data)
             if media:
                 container = XMediaContainer.objects.create(post=post)
-                for item in media:
-                    XMediaAttachment.objects.create(container=container, media=item)
+                for position, item in enumerate(media):
+                    XMediaAttachment.objects.create(
+                        container=container,
+                        media=item,
+                        position=position,
+                    )
                 for user_id in tags:
                     XMediaTag.objects.create(container=container, x_user_id=user_id)
         except DjangoValidationError as error:
