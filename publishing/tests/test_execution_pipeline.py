@@ -157,6 +157,7 @@ class PublicationPipelineTests(TransactionTestCase):
         mock_create_post.assert_called_once_with(
             access_token="test-access-token",
             text="GBS end-to-end integration test.",
+            media_ids=(),
         )
 
         mock_http.assert_not_called()

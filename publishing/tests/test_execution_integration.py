@@ -46,6 +46,13 @@ class PublicationExecutionIntegrationTests(TransactionTestCase):
             publication_id=self.publication.id,
             content_reader=lambda _: self.content,
             publisher_resolver=lambda _: self.publisher,
+            media_reader=Mock(
+                side_effect=AssertionError(
+                    "Text publications should not read media."
+                )
+            ),
+            max_media_bytes=5_000_000,
+            max_media_items=4,
         )
 
     def expire_claim(self):

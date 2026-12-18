@@ -87,6 +87,34 @@ class XPublisher:
                 message="Credential request failed.",
             ) from exc
 
+        # Boundary 2: Media preparation.
+        try:
+            media_ids = tuple(
+                self.client.upload_image(
+                    access_token=access_token,
+                    content=media.content,
+                    mime_type=media.mime_type,
+                )
+                for media in request.media
+            )
+
+        except HTTPError as exc:
+            raise self._translate_media_upload_http_error(exc) from exc
+
+        except (RequestException, XUnexpectedResponseError) as exc:
+            raise PublisherError(
+                failure_type=PublicationFailureType.TRANSIENT,
+                error_code="MEDIA_UPLOAD_RETRYABLE",
+                message="Media upload could not be completed.",
+            ) from exc
+
+        except ValueError as exc:
+            raise PublisherError(
+                failure_type=PublicationFailureType.PERMANENT,
+                error_code="INVALID_MEDIA",
+                message="Media does not meet platform requirements.",
+            ) from exc
+
         # Boundary 2: Durable send authorization.
         # Credentials must be available before authorization.
         authorize_send()
@@ -96,6 +124,7 @@ class XPublisher:
             response = self.client.create_post(
                 access_token=access_token,
                 text=request.text,
+                media_ids=media_ids,
             )
 
         except HTTPError as exc:
@@ -210,4 +239,48 @@ class XPublisher:
             failure_type=PublicationFailureType.AMBIGUOUS,
             error_code="UNEXPECTED_RESPONSE",
             message="The platform returned an unexpected response.",
+        )
+
+    def _translate_media_upload_http_error(
+        self,
+        error: HTTPError,
+    ) -> PublisherError:
+
+        response = error.response
+
+        status = (
+            response.status_code
+            if response is not None
+            else None
+        )
+
+        retry_after_seconds = None
+
+        if status == 429:
+            classified = self._translate_http_error(error)
+
+            failure_type = classified.failure_type
+            retry_after_seconds = classified.retry_after_seconds
+
+        elif (
+            status is not None
+            and 400 <= status < 500
+            and status != 408
+        ):
+            failure_type = PublicationFailureType.PERMANENT
+
+        else:
+            failure_type = PublicationFailureType.TRANSIENT
+
+        error_code = (
+            "MEDIA_UPLOAD_REJECTED"
+            if failure_type == PublicationFailureType.PERMANENT
+            else "MEDIA_UPLOAD_RETRYABLE"
+        )
+
+        return PublisherError(
+            failure_type=failure_type,
+            error_code=error_code,
+            message="Media upload failed.",
+            retry_after_seconds=retry_after_seconds,
         )

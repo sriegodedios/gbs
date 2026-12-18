@@ -1,5 +1,7 @@
 from unittest.mock import Mock, call, patch
 from uuid import uuid4
+from django.db.models import Q
+from django.utils import timezone
 
 from django.test import SimpleTestCase
 
@@ -12,32 +14,93 @@ from publishing.services.execution import execute_publication
 from unittest.mock import ANY
 
 class BatchTests(SimpleTestCase):
+
     def setUp(self):
         self.runner = Mock(return_value=False)
         self.ids = [uuid4() for _ in range(3)]
-        self.query = self.enterContext(patch.object(Publication.objects, "filter"))
-        self.query.return_value.order_by.return_value.values_list.return_value = self.ids
+
+        self.now = timezone.now()
+
+        self.enterContext(
+            patch(
+                "publishing.services.batch.timezone.now",
+                return_value=self.now,
+            )
+        )
+
+        self.query = self.enterContext(
+            patch.object(Publication.objects, "filter")
+        )
+
+        self.eligible = (
+            self.query.return_value.filter.return_value
+        )
+
+        self.eligible.order_by.return_value.values_list.return_value = (
+            self.ids
+        )
 
     def test_invalid_limits_do_no_work(self):
-        for size, budget in [(0, 1), (-1, 1), (1, 0), (1, -1)]:
+        for size, budget in [
+            (0, 1),
+            (-1, 1),
+            (1, 0),
+            (1, -1),
+        ]:
             with self.assertRaises(ValueError):
                 process_publication_batch(
-                    runner=self.runner, batch_size=size, time_budget_seconds=budget
+                    runner=self.runner,
+                    batch_size=size,
+                    time_budget_seconds=budget,
                 )
+
         self.query.assert_not_called()
         self.runner.assert_not_called()
 
     def test_counts_invocations_up_to_batch_size(self):
-        count = process_publication_batch(runner=self.runner, batch_size=2)
-        self.query.assert_called_once_with(status=PublicationStatus.PENDING)
-        self.query.return_value.order_by.assert_called_once_with("created_at", "id")
-        self.assertEqual(self.runner.call_args_list, [call(self.ids[0]), call(self.ids[1])])
+        count = process_publication_batch(
+            runner=self.runner,
+            batch_size=2,
+        )
+
+        self.query.assert_called_once_with(
+            status=PublicationStatus.PENDING,
+        )
+
+        self.query.return_value.filter.assert_called_once_with(
+            Q(next_attempt_at__isnull=True)
+            | Q(next_attempt_at__lte=self.now)
+        )
+
+        self.eligible.order_by.assert_called_once_with(
+            "created_at",
+            "id",
+        )
+
+        self.assertEqual(
+            self.runner.call_args_list,
+            [
+                call(self.ids[0]),
+                call(self.ids[1]),
+            ],
+        )
+
         self.assertEqual(count, 2)
 
-    @patch("publishing.services.batch.monotonic", side_effect=[10, 10.5, 11])
+    @patch(
+        "publishing.services.batch.monotonic",
+        side_effect=[10, 10.5, 11],
+    )
     def test_stops_at_exact_deadline(self, clock):
-        count = process_publication_batch(runner=self.runner, time_budget_seconds=1)
-        self.runner.assert_called_once_with(self.ids[0])
+        count = process_publication_batch(
+            runner=self.runner,
+            time_budget_seconds=1,
+        )
+
+        self.runner.assert_called_once_with(
+            self.ids[0]
+        )
+
         self.assertEqual(count, 1)
 
 
@@ -58,7 +121,16 @@ class ExecutionTests(SimpleTestCase):
 
     def execute(self):
         return execute_publication(
-            self.publication.pk, content_reader=self.reader, publisher_resolver=self.resolver
+            self.publication.pk,
+            content_reader=self.reader,
+            publisher_resolver=self.resolver,
+            media_reader=Mock(
+                side_effect=AssertionError(
+                    "Text publications should not read media."
+                )
+            ),
+            max_media_bytes=5_000_000,
+            max_media_items=4,
         )
 
     def test_lost_claim_skips_execution(self):

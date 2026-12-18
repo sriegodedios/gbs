@@ -4,13 +4,22 @@ from django.core.exceptions import ValidationError
 from core.contracts.events import PostSubmitted
 from core.outbox.services import record_event
 
-from posts.models import Posts, PostStatus
+from posts.models import Posts, PostStatus, PostType
+
+from posts.models.posts.x import XPosts
+from posts.services.queries import get_x_media_ids
+
+from core.contracts.queries.posts import (
+    PublicationContentUnavailableError,
+)
+
 
 from connector.services.connections import (
     ConnectionService,
     DestinationUnavailableError,
     AmbiguousDestinationError,
 )
+
 
 
 @transaction.atomic
@@ -42,6 +51,30 @@ def submit_post(post_id):
         raise ValidationError(
             "Multiple active connections exist for this platform."
         ) from exc
+
+    if post.type != PostType.X:
+        raise ValidationError(
+            "Publishing is not supported for this platform."
+        )
+
+    try:
+        x_post = post.x_post
+
+    except XPosts.DoesNotExist as exc:
+        raise ValidationError(
+            "Post content is required."
+        ) from exc
+
+    try:
+        media_ids = get_x_media_ids(x_post)
+
+    except PublicationContentUnavailableError as exc:
+        raise ValidationError(str(exc)) from exc
+
+    if not x_post.body.strip() and not media_ids:
+        raise ValidationError(
+            "A post requires text or media."
+        )
 
     # Persist the destination and submission state.
     post.connection_id = connection_id
